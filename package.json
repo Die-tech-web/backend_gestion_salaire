@@ -1,0 +1,49 @@
+{
+  "name": "api-gestion-salaire",
+  "version": "1.0.0",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "dev": "nodemon --legacy-watch --exec tsx src/index.ts",
+    "seed": "tsx prisma/seeder.ts",
+    "migrate-global": "npx prisma migrate dev --name init-global --schema=prisma/global.prisma",
+    "migrate-entreprise": "npx prisma migrate dev --name init-entreprise --schema=prisma/entreprise.prisma",
+    "generate": "npx prisma generate",
+    "seed-global": "tsx prisma/seed-global.ts",
+    "db-push-global": "npx prisma db push --schema=prisma/global.prisma",
+    "db-push-entreprise": "npx prisma db push --schema=prisma/entreprise.prisma",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@prisma/client": "^6.16.2",
+    "@types/bcrypt": "^6.0.0",
+    "@types/multer": "^2.0.0",
+    "bcrypt": "^6.0.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "pdfkit": "^0.17.2",
+    "prisma": "^6.16.2"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.3",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/node": "^24.5.2",
+    "@types/pdfkit": "^0.17.3",
+    "nodemon": "^3.1.10",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.2"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed-global.ts"
+  }
+}

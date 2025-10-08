@@ -1,0 +1,53 @@
+// prisma/schema.global.prisma
+datasource db {
+  provider = "postgres"
+  url      = env("DATABASE_URL_GLOBAL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  seed     = "ts-node prisma/seed-global.ts"
+  output   = "../../node_modules/@prisma/client-global"
+}
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  CAISSIER
+}
+
+enum PeriodType {
+  MENSUELLE
+  HEBDOMADAIRE
+  JOURNALIERE
+}
+
+model Entreprise {
+  id           Int        @id @default(autoincrement())
+  name         String
+  logo         String?
+  adresse      String
+  devise       String     @default("XOF")
+  periodeType  PeriodType @default(MENSUELLE)
+  dbSecretId   String     // identifiant du secret manager
+  adminTelephone String?  // Numéro de téléphone de l'admin
+  email        String?    // Email de l'entreprise
+  signaturePath String?   // Path to signature/cachet file
+  createdAt    DateTime   @default(now())
+  users        User[]
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  nom          String
+  prenom       String
+  email        String    @unique
+  telephone    String?
+  password     String
+  role         Role
+  entrepriseId Int?
+  entreprise   Entreprise? @relation(fields: [entrepriseId], references: [id])
+  profilePhoto String?   // Path to profile photo file
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}

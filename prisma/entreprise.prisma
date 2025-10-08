@@ -1,0 +1,222 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL_ENTREPRISE")
+}
+
+generator client {
+  provider = "prisma-client-js"
+  //output   = "../node_modules/@prisma/client-entreprise"
+}
+
+enum ContratType {
+  JOURNALIER
+  FIXE
+  HONORAIRE
+}
+
+enum StatutEmploye {
+  ACTIF
+  INACTIF
+}
+
+enum PayRunStatut {
+  BROUILLON
+  APPROUVE
+  CLOTURE
+}
+
+enum BulletinStatut {
+  BROUILLON
+  APPROUVE
+  CLOTURE
+}
+
+enum PaiementStatut {
+  ATTENTE
+  CONFIRME
+  ANNULE
+}
+
+enum ModePaiement {
+  ESPECES
+  VIREMENT
+  ORANGE_MONEY
+  WAVE
+}
+
+enum StatutPointage {
+  PRESENT
+  ABSENT
+  RETARD
+  CONGE
+}
+
+enum TypeAvance {
+  AVANCE
+  PRET
+}
+
+enum StatutAvance {
+  DEMANDE
+  ACCEPTE_CAISSIER
+  ACCEPTE_ADMIN
+  REJETE
+  REMBOURSE
+}
+
+enum TypeConge {
+  ANNUEL
+  MALADIE
+  MATERNITE
+  AUTRE
+}
+
+enum StatutConge {
+  DEMANDE
+  APPROUVE
+  REJETE
+}
+
+model Employe {
+  id                  Int           @id @default(autoincrement())
+  entrepriseId        Int           // Scalar for multi-tenant (ref to global Entreprise.id)
+  nom                 String
+  prenom              String
+  typeContrat         ContratType
+  salaireBase         Decimal     @db.Decimal(10, 2)
+  heuresParDefaut     Decimal?     @db.Decimal(4, 2) // Heures par défaut (obligatoire pour HONORAIRE)
+  poste               String
+  dateEmbauche        DateTime
+  statut              StatutEmploye @default(ACTIF)
+  actif               Boolean       @default(true)
+  dateDesactivation   DateTime?
+  coordonneesBancaires Json?        // e.g., {iban: string, bic: string}
+  bulletins           BulletinSalaire[]
+  pointages           Pointage[]
+  avances             Avance[]
+  conges              Conge[]
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+model BulletinSalaire {
+   id             Int             @id @default(autoincrement())
+   entrepriseId   Int             // Scalar for multi-tenant
+   employeId      Int
+   payRunId       Int?
+   employe        Employe         @relation(fields: [employeId], references: [id], onDelete: Cascade)
+   payRun         PayRun?         @relation(fields: [payRunId], references: [id])
+   mois           String
+   salaireNet     Decimal         @db.Decimal(10, 2)
+   salaireBase    Decimal         @db.Decimal(10, 2)
+   primes         Decimal?        @db.Decimal(10, 2)
+   deductions     Decimal?        @db.Decimal(10, 2)
+   avancesDeduites Decimal?       @db.Decimal(10, 2) // Montant des avances déduites ce mois
+   heuresTravaillees Decimal?     @db.Decimal(5, 2)  // Heures travaillées (pour honoraires)
+   statut         BulletinStatut  @default(BROUILLON)
+   dateGeneration DateTime        @default(now())
+   pdfPath        String?
+   createdAt      DateTime        @default(now())
+   updatedAt      DateTime        @updatedAt
+   payments       Payment[]
+
+   @@unique([employeId, mois])
+   @@index([salaireNet])
+   @@index([salaireBase])
+}
+
+model PayRun {
+  id           Int              @id @default(autoincrement())
+  entrepriseId Int              // Scalar for multi-tenant
+  periode      String           // Format: YYYY-MM
+  statut       PayRunStatut     @default(BROUILLON)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  bulletins    BulletinSalaire[]
+}
+
+model Payment {
+  id             Int             @id @default(autoincrement())
+  bulletinId     Int
+  montant        Decimal         @db.Decimal(10, 2)
+  modePaiement   ModePaiement
+  datePaiement   DateTime        @default(now())
+  statut         PaiementStatut  @default(ATTENTE)
+  numeroRecu     String?
+  pdfPath        String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  bulletin       BulletinSalaire @relation(fields: [bulletinId], references: [id])
+
+  @@index([montant])
+}
+
+model Pointage {
+   id               Int             @id @default(autoincrement())
+   entrepriseId     Int             // Scalar for multi-tenant
+   employeId        Int
+   employe          Employe         @relation(fields: [employeId], references: [id], onDelete: Cascade)
+   date             DateTime        // Date du pointage
+   heureArrivee     DateTime?
+   heureDepart      DateTime?
+   heuresTravaillees Decimal?        @db.Decimal(4, 2) // Pour les employés horaires
+   tauxHoraire      Decimal?        @db.Decimal(10, 2) // Pour les employés horaires
+   montantJour      Decimal?        @db.Decimal(10, 2) // Calculé automatiquement
+   statut           StatutPointage  @default(PRESENT)
+   contratType      ContratType?    // Type de contrat de l'employé
+   createdAt        DateTime        @default(now())
+   updatedAt        DateTime        @updatedAt
+
+   @@unique([employeId, date])
+}
+
+model Avance {
+   id             Int             @id @default(autoincrement())
+   entrepriseId   Int             // Scalar for multi-tenant
+   employeId      Int
+   employe        Employe         @relation(fields: [employeId], references: [id], onDelete: Cascade)
+   type           TypeAvance      @default(AVANCE)
+   montantDemande Decimal         @db.Decimal(10, 2)
+   montantAccorde Decimal?        @db.Decimal(10, 2) // Peut être partiellement accordé
+   motif          String?
+   statut         StatutAvance    @default(DEMANDE)
+   dateDemande    DateTime        @default(now())
+   dateApprobation DateTime?
+   approuvePar    String?         // ID de l'utilisateur qui approuve
+   commentaires   String?
+   pdfPath        String?         // Reçu PDF
+   createdAt      DateTime        @default(now())
+   updatedAt      DateTime        @updatedAt
+}
+
+model Conge {
+   id           Int           @id @default(autoincrement())
+   entrepriseId Int           // Scalar for multi-tenant
+   employeId    Int
+   employe      Employe       @relation(fields: [employeId], references: [id], onDelete: Cascade)
+   type         TypeConge     @default(ANNUEL)
+   dateDebut    DateTime
+   dateFin      DateTime
+   motif        String?
+   statut       StatutConge   @default(DEMANDE)
+   dateDemande  DateTime      @default(now())
+   approuvePar  String?       // ID de l'utilisateur qui approuve
+   commentaires String?
+   createdAt    DateTime      @default(now())
+   updatedAt    DateTime      @updatedAt
+}
+
+model PDFConfig {
+  id           Int      @id @default(autoincrement())
+  entrepriseId Int      @unique // One config per company
+  primaryColor String   @default("#1a365d") // Header color
+  secondaryColor String @default("#2563eb") // Accent color
+  fontFamily   String   @default("Helvetica")
+  logoPath     String?  // Path to logo file
+  showLogo     Boolean  @default(false)
+  signaturePath String? // Path to signature/cachet file
+  showSignature Boolean @default(false)
+  customText   String?  // Custom footer text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
